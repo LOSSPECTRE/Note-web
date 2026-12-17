@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Note Web</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c83ff'/%3E%3Crect x='9' y='9' width='14' height='14' rx='3' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+  <script>
+    // Apply the saved theme + accent before first paint to avoid a flash.
+    try {
+      const s = JSON.parse(localStorage.getItem('noteweb:settings:v1') || '{}') || {};
+      let t = s.theme || localStorage.getItem('noteweb:theme') || 'dark';
+      if (t === 'system') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t;
+      if (s.accent) document.documentElement.style.setProperty('--accent', s.accent);
+      if (s.motion === false) document.documentElement.dataset.motion = 'off';
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ───────────── Sidebar ───────────── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-head">
+      <div class="brand"><span class="brand-mark"></span>Note Web</div>
+      <button class="icon-btn" id="collapse-sidebar" data-tip="Hide sidebar" data-keys="Ctrl+\" data-tip-pos="right"><i data-icon="sidebar"></i></button>
+    </div>
+
+    <button class="search-trigger" id="search-btn" data-tip="Search and jump to any page" data-keys="Ctrl+K / Ctrl+P" data-tip-pos="right">
+      <i data-icon="search"></i><span>Search or jump to…</span><kbd>Ctrl K</kbd>
+    </button>
+
+    <div class="new-row">
+      <button class="btn" id="new-note" data-tip="New note" data-keys="Alt+N"><i data-icon="note"></i>Note<kbd>Alt N</kbd></button>
+      <button class="btn" id="new-board" data-tip="New board" data-keys="Alt+B"><i data-icon="board"></i>Board<kbd>Alt B</kbd></button>
+    </div>
+
+    <nav class="side-nav">
+      <button class="nav-item" id="home-link" data-tip="See every page as cards" data-keys="Alt+A" data-tip-pos="right">
+        <span class="pi-icon"><i data-icon="pages"></i></span><span class="nav-label">All pages</span><span class="nav-count" id="page-count"></span>
+      </button>
+    </nav>
+
+    <div class="page-scroll" id="page-scroll">
+      <div class="pinned-section" id="pinned-section" hidden>
+        <div class="list-label"><i data-icon="star"></i>Pinned</div>
+        <nav class="page-list" id="pinned-list"></nav>
+      </div>
+      <div class="list-label">Pages</div>
+      <nav class="page-list" id="page-list"></nav>
+    </div>
+
+    <div class="sidebar-foot">
+      <button class="icon-btn" id="export-btn" data-tip="Export a backup" data-tip-pos="top"><i data-icon="download"></i></button>
+      <button class="icon-btn" id="import-btn" data-tip="Import a backup" data-tip-pos="top"><i data-icon="upload"></i></button>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+      <span class="spacer"></span>
+      <button class="icon-btn" id="shortcuts-btn" data-tip="Keyboard shortcuts" data-keys="Ctrl+/" data-tip-pos="top"><i data-icon="keyboard"></i></button>
+      <button class="icon-btn" id="theme-btn" data-tip="Light / dark" data-tip-pos="top"><i data-icon="sun"></i></button>
+      <button class="icon-btn" id="settings-btn" data-tip="Settings" data-keys="Ctrl+," data-tip-pos="top"><i data-icon="settings"></i></button>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <!-- Space background (Settings → Appearance → Background): behind every page -->
+    <div class="space-backdrop" aria-hidden="true">
+      <div class="space-sky">
+        <div class="stars" id="stars-far"></div>
+        <div class="stars twinkle-a" id="stars-near-a"></div>
+        <div class="stars twinkle-b" id="stars-near-b"></div>
+        <div class="shooting-star"></div>
+        <div class="shooting-star two"></div>
+        <div class="bh-drift">
+          <div class="bh">
+            <div class="bh-glow"></div>
+            <div class="bh-disk"><i></i></div>
+            <div class="bh-lens"></div>
+            <div class="bh-core"></div>
+            <div class="bh-front"><div class="bh-disk"><i></i></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button class="icon-btn show-sidebar" id="show-sidebar" data-tip="Show sidebar" data-keys="Ctrl+\" data-tip-pos="right"><i data-icon="sidebar"></i></button>
+
+    <!-- ───────────── All pages ───────────── -->
+    <section class="view home-view" id="home-view" hidden>
+      <div class="home-head">
+        <div class="home-titles">
+          <h1>All pages</h1>
+          <p class="home-sub" id="home-sub"></p>
+        </div>
+        <div class="home-tools">
+          <label class="search small"><i data-icon="search"></i><input id="home-search" type="search" placeholder="Filter" autocomplete="off" spellcheck="false"></label>
+          <div class="seg" id="home-filter">
+            <button data-filter="all" class="active">All</button>
+            <button data-filter="note">Notes</button>
+            <button data-filter="board">Boards</button>
+            <button data-filter="pinned">Pinned</button>
+          </div>
+          <button class="btn ghost" id="home-sort" data-tip="Sort order"><i data-icon="sort"></i><span id="home-sort-label">Last edited</span></button>
+        </div>
+      </div>
+      <div class="home-scroll" id="home-scroll">
+        <div class="home-grid" id="home-grid"></div>
+        <p class="home-hint">Click to select · <kbd>Enter</kbd> or double-click to open · <kbd>Backspace</kbd> to delete · <kbd>P</kbd> to pin · right-click for more</p>
+      </div>
+    </section>
+
+    <!-- ───────────── Note editor ───────────── -->
+    <section class="view note-view" id="note-view" hidden>
+      <div class="note-toolbar" id="note-toolbar">
+        <button data-cmd="undo" data-tip="Undo" data-keys="Ctrl+Z"><i data-icon="undo"></i></button>
+        <button data-cmd="redo" data-tip="Redo" data-keys="Ctrl+Shift+Z / Ctrl+Y"><i data-icon="redo"></i></button>
+        <span class="sep"></span>
+        <button data-cmd="h1" data-tip="Heading 1" data-keys="Ctrl+Alt+1 / # space">H1</button>
+        <button data-cmd="h2" data-tip="Heading 2" data-keys="Ctrl+Alt+2 / ## space">H2</button>
+        <button data-cmd="h3" data-tip="Heading 3" data-keys="Ctrl+Alt+3 / ### space">H3</button>
+        <span class="sep"></span>
+        <button data-cmd="bold" data-tip="Bold" data-keys="Ctrl+B"><b>B</b></button>
+        <button data-cmd="italic" data-tip="Italic" data-keys="Ctrl+I"><em>I</em></button>
+        <button data-cmd="underline" data-tip="Underline" data-keys="Ctrl+U"><u>U</u></button>
+        <button data-cmd="strikeThrough" data-tip="Strikethrough" data-keys="Ctrl+Shift+X"><s>S</s></button>
+        <button data-cmd="inlineCode" data-tip="Inline code" data-keys="Ctrl+E"><i data-icon="code"></i></button>
+        <span class="split">
+          <button data-cmd="highlight" class="hl-btn" data-tip="Highlight" data-keys="Ctrl+Shift+H"><i data-icon="highlighter"></i><span class="hl-bar" id="hl-bar"></span></button>
+          <button data-cmd="highlightMenu" class="caret" data-tip="Highlight colour"><i data-icon="chevronDown"></i></button>
+        </span>
+        <span class="sep"></span>
+        <button data-cmd="ul" data-tip="Bullet list" data-keys="Ctrl+Shift+8 / - space"><i data-icon="list"></i></button>
+        <button data-cmd="ol" data-tip="Numbered list" data-keys="Ctrl+Shift+7 / 1. space"><i data-icon="listOrdered"></i></button>
+        <button data-cmd="check" data-tip="Checklist" data-keys="Ctrl+Shift+9 / [] space"><i data-icon="checklist"></i></button>
+        <button data-cmd="alignMenu" data-tip="Align this line (left, centre, right)" data-keys="Ctrl+Shift+L / E / R"><i data-icon="alignLeft"></i></button>
+        <span class="sep"></span>
+        <button data-cmd="quote" data-tip="Quote" data-keys="&gt; space"><i data-icon="quote"></i></button>
+        <button data-cmd="code" data-tip="Code block" data-keys="``` space"><i data-icon="codeBlock"></i></button>
+        <button data-cmd="link" data-tip="Link (Ctrl+click a link to open it)" data-keys="Ctrl+K with text selected"><i data-icon="link"></i></button>
+        <button data-cmd="image" data-tip="Picture (or paste / drop one)" data-keys="Ctrl+Shift+I"><i data-icon="image"></i></button>
+        <button data-cmd="hr" data-tip="Divider" data-keys="--- space"><i data-icon="minus"></i></button>
+        <span class="spacer"></span>
+        <button data-page-action="pin" data-tip="Pin to the top of the sidebar" data-keys="Alt+P"><i data-icon="star"></i></button>
+        <button data-page-action="more" data-tip="Page options"><i data-icon="more"></i></button>
+      </div>
+      <div class="note-scroll" id="note-scroll">
+        <article class="note-page" id="note-page">
+          <header class="note-head" id="note-head">
+            <div class="title-tools" id="title-tools">
+              <button data-title-align="left" data-tip="Title all the way to the left side" data-keys="Ctrl+Shift+L in the title" data-tip-pos="top"><i data-icon="alignLeft"></i></button>
+              <button data-title-align="center" data-tip="Title centred" data-keys="Ctrl+Shift+E in the title" data-tip-pos="top"><i data-icon="alignCenter"></i></button>
+              <button data-title-align="right" data-tip="Title all the way to the right side" data-keys="Ctrl+Shift+R in the title" data-tip-pos="top"><i data-icon="alignRight"></i></button>
+            </div>
+            <input class="note-title" id="note-title" placeholder="Untitled" spellcheck="false" autocomplete="off">
+            <div class="note-meta" id="note-meta"></div>
+          </header>
+          <div class="note-body" id="note-body" contenteditable="true" spellcheck="true"
+               data-placeholder="Start writing…  Type # for a heading, - for a list, [] for a checklist"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ───────────── Board ───────────── -->
+    <section class="view board-view" id="board-view" hidden>
+      <div class="board-toolbar">
+        <input class="board-title" id="board-title" placeholder="Untitled board" spellcheck="false" autocomplete="off">
+        <button class="lock-pill" id="lock-pill" hidden data-tip="This board is read-only. Click to unlock" data-keys="L"><i data-icon="lock"></i>Locked</button>
+        <div class="tb-group">
+          <button class="icon-btn" id="undo-btn" data-tip="Undo" data-keys="Ctrl+Z"><i data-icon="undo"></i></button>
+          <button class="icon-btn" id="redo-btn" data-tip="Redo" data-keys="Ctrl+Shift+Z / Ctrl+Y"><i data-icon="redo"></i></button>
+        </div>
+        <div class="tb-group">
+          <button class="icon-btn" data-page-action="pin" data-tip="Pin to the top of the sidebar" data-keys="Alt+P"><i data-icon="star"></i></button>
+          <button class="icon-btn" id="board-style-btn" data-tip="Box &amp; line design"><i data-icon="palette"></i></button>
+          <button class="icon-btn" id="help-btn" data-tip="Board shortcuts" data-keys="?"><i data-icon="help"></i></button>
+          <button class="icon-btn" data-page-action="more" data-tip="Page options"><i data-icon="more"></i></button>
+        </div>
+      </div>
+
+      <div class="board-viewport" id="board-viewport">
+        <div class="board-grid" id="board-grid" aria-hidden="true"></div> <!-- the grid over the space sky -->
+        <div class="board-world" id="board-world">
+          <div class="sel-frame" id="sel-frame" hidden><span class="sel-count" id="sel-count"></span></div>
+          <svg class="board-links" id="board-links" xmlns="http://www.w3.org/2000/svg">
+            <g id="links-fx"></g>
+            <g id="links-layer"></g>
+            <path id="temp-link" class="temp-link" d=""/>
+          </svg>
+          <div class="labels-layer" id="labels-layer"></div>
+          <div class="boxes-layer" id="boxes-layer"></div>
+          <div class="fx-layer" id="fx-layer"></div>
+          <button class="link-del" id="link-del" hidden data-tip="Remove this line" data-keys="Alt+click a line"><i data-icon="x"></i></button>
+        </div>
+
+        <div class="marquee" id="marquee" hidden></div>
+        <div class="board-empty" id="board-empty" hidden>
+          <div><strong>Empty board</strong><br>Double-click anywhere or press <kbd>B</kbd> to add a box, <kbd>N</kbd> for a note box, <kbd>T</kbd> to just write text.<br>Paste or drop a picture to add it.</div>
+        </div>
+        <div class="drop-hint" id="drop-hint" hidden><i data-icon="image"></i>Drop pictures to add them</div>
+
+        <div class="tool-dock" id="tool-dock">
+          <button class="dock-btn" data-tool="select" data-tip="Select &amp; move" data-keys="V" data-tip-pos="right"><i data-icon="pointer"></i></button>
+          <button class="dock-btn" data-tool="snip" data-tip="Snip: drag a frame to grab boxes, then move, copy or delete them" data-keys="S" data-tip-pos="right"><i data-icon="snip"></i></button>
+          <span class="dock-sep"></span>
+          <button class="dock-btn" id="add-box" data-tip="New box" data-keys="B / double-click" data-tip-pos="right"><i data-icon="square"></i></button>
+          <button class="dock-btn" id="add-note-box" data-tip="New note box: write lists, checklists and more, and connect it like any box" data-keys="N" data-tip-pos="right"><i data-icon="notebox"></i></button>
+          <button class="dock-btn" id="text-tool" data-tool="text" data-tip="Text: click anywhere on the grid and write there, with bullets and checklists, no box" data-keys="T" data-tip-pos="right"><i data-icon="type"></i></button>
+          <button class="dock-btn" id="add-image" data-tip="Add a picture (or paste / drop one)" data-keys="I" data-tip-pos="right"><i data-icon="image"></i></button>
+          <span class="dock-sep"></span>
+          <button class="dock-btn" id="lock-btn" data-tip="Lock board: freezes the view and the boxes" data-keys="L" data-tip-pos="right"><i data-icon="unlock"></i></button>
+        </div>
+
+        <div class="zoom-dock" id="zoom-dock">
+          <button class="icon-btn" id="snap-btn" data-tip="Snap to grid (hold Alt to bypass)" data-keys="G" data-tip-pos="top"><i data-icon="grid"></i></button>
+          <span class="sep"></span>
+          <button class="icon-btn" id="zoom-out" data-tip="Zoom out" data-keys="- / Ctrl+scroll" data-tip-pos="top"><i data-icon="zoomOut"></i></button>
+          <button class="zoom-label" id="zoom-label" data-tip="Reset to 100%" data-keys="0" data-tip-pos="top">100%</button>
+          <button class="icon-btn" id="zoom-in" data-tip="Zoom in" data-keys="+ / Ctrl+scroll" data-tip-pos="top"><i data-icon="zoomIn"></i></button>
+          <button class="icon-btn" id="zoom-fit" data-tip="Fit everything" data-keys="Shift+1" data-tip-pos="top"><i data-icon="fit"></i></button>
+        </div>
+
+        <div class="selection-bar" id="selection-bar" hidden>
+          <div class="swatches" id="swatches"></div>
+          <span class="sep"></span>
+          <div class="link-tools" id="link-tools">
+            <button class="icon-btn toggle" data-act="arrow" data-tip="Arrow head" data-tip-pos="top"><i data-icon="arrowRight"></i></button>
+            <button class="icon-btn toggle" data-act="dashed" data-tip="Dashed line" data-tip-pos="top"><i data-icon="dashed"></i></button>
+            <button class="icon-btn" data-act="reverse" data-tip="Reverse direction" data-tip-pos="top"><i data-icon="swap"></i></button>
+            <button class="icon-btn" data-act="label" data-tip="Edit label (or double-click the line)" data-keys="Enter" data-tip-pos="top"><i data-icon="type"></i></button>
+          </div>
+          <div class="note-tools" id="note-tools" hidden>
+            <button class="icon-btn" data-act="nb-bold" data-tip="Bold" data-keys="Ctrl+B" data-tip-pos="top"><i data-icon="bold"></i></button>
+            <button class="icon-btn" data-act="nb-italic" data-tip="Italic" data-keys="Ctrl+I" data-tip-pos="top"><i data-icon="italic"></i></button>
+            <button class="icon-btn" data-act="nb-ul" data-tip="Bullet list" data-keys="- space" data-tip-pos="top"><i data-icon="list"></i></button>
+            <button class="icon-btn" data-act="nb-check" data-tip="Checklist" data-keys="[] space" data-tip-pos="top"><i data-icon="checklist"></i></button>
+            <button class="icon-btn" data-act="nb-hl" data-tip="Highlight" data-keys="Ctrl+Shift+H" data-tip-pos="top"><i data-icon="highlighter"></i></button>
+            <button class="icon-btn txt-size" data-act="nb-smaller" data-tip="Smaller text" data-keys="Ctrl+Shift+," data-tip-pos="top">A<sub>−</sub></button>
+            <button class="icon-btn txt-size big" data-act="nb-bigger" data-tip="Bigger text" data-keys="Ctrl+Shift+." data-tip-pos="top">A<sub>+</sub></button>
+            <span class="sep"></span>
+          </div>
+          <div class="box-tools" id="box-tools">
+            <button class="btn connect-btn" data-act="connect" id="connect-btn" data-tip="Connect the selected boxes in the order you picked them" data-keys="Space" data-tip-pos="top"><i data-icon="connect"></i>Connect</button>
+            <button class="icon-btn" data-act="disconnect" id="disconnect-btn" data-tip="Remove lines" data-tip-pos="top"><i data-icon="unlink"></i></button>
+            <button class="icon-btn" data-act="image" id="box-image-btn" data-tip="Add / replace picture" data-tip-pos="top"><i data-icon="image"></i></button>
+            <button class="icon-btn" data-act="duplicate" data-tip="Duplicate" data-keys="Ctrl+D" data-tip-pos="top"><i data-icon="copy"></i></button>
+          </div>
+          <button class="icon-btn danger" data-act="delete" data-tip="Delete" data-keys="Backspace / Del" data-tip-pos="top"><i data-icon="trash"></i></button>
+        </div>
+
+        <div class="help-card" id="help-card" hidden>
+          <h3>Board shortcuts</h3>
+          <dl>
+            <dt><kbd>V</kbd> / <kbd>S</kbd></dt><dd>Select tool / Snip tool (drag a frame around boxes to grab them)</dd>
+            <dt><kbd>B</kbd> or double-click</dt><dd>New box</dd>
+            <dt><kbd>N</kbd></dt><dd>New note box (type <kbd>-</kbd> or <kbd>[]</kbd> then space for lists and checklists)</dd>
+            <dt><kbd>T</kbd></dt><dd>Write text right where the mouse is, no box (<kbd>-</kbd> space for bullets, <kbd>[]</kbd> space for a checklist)</dd>
+            <dt><kbd>I</kbd>, paste or drop</dt><dd>Add a picture</dd>
+            <dt><kbd>L</kbd></dt><dd>Lock / unlock the board (locked: no moving, zooming or editing)</dd>
+            <dt>Drag a dot on a box</dt><dd>Connect to another box. Drop on empty space for a new connected box.</dd>
+            <dt><kbd>Shift</kbd> + click 2 boxes, <kbd>Space</kbd></dt><dd>Connect them (pick more to chain A→B→C)</dd>
+            <dt>Hover a line, click <b>×</b></dt><dd>Remove the line (or <kbd>Alt</kbd> + click it)</dd>
+            <dt><kbd>Tab</kbd></dt><dd>Add a connected box to the selected box</dd>
+            <dt><kbd>Enter</kbd> / <kbd>F2</kbd></dt><dd>Edit selected box / line label</dd>
+            <dt><kbd>Shift</kbd> + drag</dt><dd>Select several boxes</dd>
+            <dt><kbd>Ctrl</kbd> + <kbd>C</kbd> <kbd>X</kbd> <kbd>V</kbd></dt><dd>Copy, cut, paste boxes</dd>
+            <dt><kbd>Ctrl</kbd> + <kbd>D</kbd> / <kbd>A</kbd></dt><dd>Duplicate / select all</dd>
+            <dt><kbd>Backspace</kbd> / <kbd>Del</kbd></dt><dd>Delete whatever is selected (while typing: <kbd>Esc</kbd> first, or empty the box)</dd>
+            <dt>Arrow keys</dt><dd>Nudge (hold <kbd>Shift</kbd> for bigger steps)</dd>
+            <dt>Scroll / <kbd>Space</kbd> + drag</dt><dd>Pan the canvas</dd>
+            <dt><kbd>Ctrl</kbd> + scroll, <kbd>+</kbd> <kbd>-</kbd> <kbd>0</kbd></dt><dd>Zoom</dd>
+            <dt><kbd>Shift</kbd> + <kbd>1</kbd></dt><dd>Fit everything</dd>
+            <dt><kbd>G</kbd>, or <kbd>Alt</kbd> while dragging</dt><dd>Snap to grid on/off</dd>
+            <dt><kbd>Ctrl</kbd> + <kbd>Z</kbd></dt><dd>Undo (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo)</dd>
+            <dt>Right-click</dt><dd>Menu for boxes, lines and the canvas</dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────── Nothing open ───────────── -->
+    <section class="view empty-view" id="empty-view" hidden>
+      <div class="empty-card">
+        <div class="brand-mark big"></div>
+        <h2>Nothing open</h2>
+        <p>Create a note for writing, or a board to map ideas with connected boxes.</p>
+        <div class="new-row">
+          <button class="btn primary" data-new="note"><i data-icon="note"></i>New note</button>
+          <button class="btn" data-new="board"><i data-icon="board"></i>New board</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Quick switcher (Ctrl+K / Ctrl+P) -->
+<dialog class="palette" id="palette" aria-label="Jump to a page">
+  <label class="palette-input"><i data-icon="search"></i><input id="palette-input" placeholder="Search pages, or type a command…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></label>
+  <div class="palette-list" id="palette-list" role="listbox"></div>
+  <div class="palette-foot">
+    <span><kbd>↑</kbd> <kbd>↓</kbd> choose</span>
+    <span><kbd>Enter</kbd> open</span>
+    <span><kbd>Alt</kbd> + <kbd>↑</kbd> <kbd>↓</kbd> next / previous page anytime</span>
+  </div>
+</dialog>
+
+<dialog class="settings" id="settings" aria-label="Settings"></dialog>
+<div class="toast" id="toast" hidden></div>
+
+<script src="js/util.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/store.js"></script>
+<script src="js/images.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/notes.js"></script>
+<script src="js/space.js"></script>
+<script src="js/board.js"></script>
+<script src="js/home.js"></script>
+<script src="js/palette.js"></script>
+<script src="js/settings-panel.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
